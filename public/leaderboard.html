@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiz Leaderboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header><div class="brand">Econ Fun Facts <span>Leaderboard</span></div><a href="/" class="muted" style="color:inherit">Play the quiz</a></header>
+  <main class="lb">
+    <h1 id="t" style="margin-top:22px">This week's leaderboard</h1>
+    <p class="muted" id="n"></p>
+    <div id="b"><p class="muted">Loading…</p></div>
+    <h2>For the Week Ahead</h2>
+    <p class="muted">The top 5, ready to paste into the Sunday issue.</p>
+    <pre id="x">Loading…</pre>
+    <div class="row"><button class="btn alt" id="ct">Copy as text</button><button class="btn ghost" id="ch">Copy as HTML</button><span class="toast" id="ts" role="status"></span></div>
+  </main>
+</div>
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const q=new URLSearchParams(location.search).get('quiz');const qs=q?'quiz='+encodeURIComponent(q)+'&':'';
+let nl={text:'',html:''};
+const copy=async v=>{const ts=document.getElementById('ts');try{await navigator.clipboard.writeText(v);ts.textContent='Copied.'}catch(e){ts.textContent='Copy failed. Select the text above instead.'}};
+document.getElementById('ct').addEventListener('click',()=>copy(nl.text));
+document.getElementById('ch').addEventListener('click',()=>copy(nl.html));
+(async()=>{
+  try{
+    const [b,n]=await Promise.all([fetch('/api/leaderboard?'+qs+'limit=100').then(r=>r.json()),fetch('/api/leaderboard?'+qs+'format=newsletter').then(r=>r.json())]);
+    document.getElementById('t').textContent=b.title+' leaderboard';
+    document.getElementById('n').textContent=b.players+(b.players===1?' player':' players')+'. Ties go to the faster time.';
+    document.getElementById('b').innerHTML=b.top.length?`<table class="board"><thead><tr><th class="n">#</th><th>Player</th><th class="n">Score</th><th class="n">Time</th></tr></thead><tbody>`+b.top.map(r=>`<tr><td class="n">${r.rank}</td><td>${esc(r.name)}</td><td class="n">${r.score}/${b.questions}</td><td class="n">${esc(r.time)}</td></tr>`).join('')+'</tbody></table>':'<p class="muted">No scores yet.</p>';
+    nl=n;document.getElementById('x').textContent=n.text;
+  }catch(e){document.getElementById('b').innerHTML='<p class="muted">The leaderboard is unavailable right now.</p>'}
+})();
+}
+</script>
+</body>
+</html>

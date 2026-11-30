@@ -1,0 +1,7 @@
+{
+  "name": "econ-fun-facts-quiz",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "MEMORY_STORE=1 node test/api.test.mjs" },
+  "dependencies": { "@netlify/blobs": "^11.1.12" }
+}

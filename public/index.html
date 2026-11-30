@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Econ Fun Facts Quiz</title>
+<meta name="description" content="The weekly Econ Fun Facts quiz: guess the stock chart, test your econ knowledge, and climb the leaderboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header><div class="brand">Econ Fun Facts <span id="qn">Weekly Quiz</span></div><div class="prog" id="prog" aria-label="Progress"></div></header>
+  <main id="app"><p class="kind">Loading this week's quiz…</p></main>
+  <p class="note"><span id="dn"></span> For fun and education only, not investment advice. <a href="/leaderboard.html" style="color:inherit">Leaderboard</a></p>
+</div>
+<script>
+{
+const NEWSLETTER='https://econ-fun-facts.beehiiv.com';
+const app=document.getElementById('app'),prog=document.getElementById('prog');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let device=ls.get('eff-device');if(!device){device=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now());ls.set('eff-device',device)}
+const api=async(path,body)=>{const r=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});const j=await r.json().catch(()=>({error:'Something went wrong.'}));if(!r.ok)throw new Error(j.error||'Something went wrong.');return j};
+const START=[2021,11];
+const fmt=v=>'$'+(v>=100?v.toFixed(0):v.toFixed(2));
+const pct=(a,b)=>{const p=(b/a-1)*100;return (p>0?'+':'')+p.toFixed(0)+'%'};
+const fmtT=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+let Z,TOKEN,Q,i=0,res=[],choices=[],ro=null;
+
+function drawProg(){prog.innerHTML=Q.map((_,k)=>`<i class="${k<res.length?(res[k]?'ok':'no'):k===i?'cur':''}"></i>`).join('')}
+function chart(s,d,reveal){
+  const W=s.clientWidth,H=s.clientHeight,pl=12,pr=reveal?58:12,pt=44,pb=28;
+  const mn=Math.min(...d),mx=Math.max(...d),x=k=>pl+k*(W-pl-pr)/(d.length-1),y=v=>pt+(mx-v)*(H-pt-pb)/(mx-mn||1);
+  const p=d.map((v,k)=>(k?'L':'M')+x(k).toFixed(1)+' '+y(v).toFixed(1)).join('');
+  let yrs='';for(let yr=START[0]+1;yr<=START[0]+5;yr++){const k=(yr-START[0])*12-START[1];if(k>=d.length)break;const xx=x(k);yrs+=`<line x1="${xx}" x2="${xx}" y1="${pt-8}" y2="${H-pb}" stroke="var(--plane)"/>`+(W>380||yr%2===0?`<text x="${xx+4}" y="${H-9}" font-size="13" fill="var(--mute)">${yr}</text>`:'')}
+  const lbl=reveal?`<text x="${W-pr+6}" y="${y(mx)+5}" font-size="13" fill="var(--mute)">${fmt(mx)}</text><text x="${W-pr+6}" y="${y(mn)+5}" font-size="13" fill="var(--mute)">${fmt(mn)}</text>`:'';
+  s.innerHTML=`${yrs}<path d="M${x(0)} ${H-pb}${p.replace('M','L')}L${x(d.length-1)} ${H-pb}Z" fill="var(--plane)" opacity=".55"/><path class="ln" d="${p}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>${lbl}<circle cx="${x(d.length-1)}" cy="${y(d[d.length-1])}" r="4" fill="var(--ink)"/>`;
+  const ln=s.querySelector('.ln');if(ln&&ln.getTotalLength)ln.style.setProperty('--len',ln.getTotalLength());
+}
+function show(){
+  drawProg();if(ro){ro.disconnect();ro=null}
+  if(i>=Q.length)return end();
+  const q=Q[i];
+  app.innerHTML=`<p class="kind">Question ${i+1} of ${Q.length} · ${q.t==='chart'?'Guess the chart':'Econ fact'}</p>`+
+   (q.t==='chart'?`<h1></h1><div class="fig"><svg id="s" role="img" aria-label="Five-year monthly price chart, ticker hidden"></svg><span class="redact" id="rd">Ticker hidden</span></div><div class="stat" id="st"><div>Hint<b style="white-space:normal;font-size:15px" id="hint"></b></div></div>`:`<div class="big"></div>`)+
+   `<div class="opts">${q.o.map((o,k)=>`<button class="opt" data-k="${k}">${esc(o[0])}${o[1]?`<small>${esc(o[1])}</small>`:''}</button>`).join('')}</div><div class="why" id="why"></div><div id="nx"></div>`;
+  if(q.t==='chart'){app.querySelector('h1').textContent=q.q;document.getElementById('hint').textContent=q.hint;const s=document.getElementById('s');let rv=false;const draw=()=>chart(s,q.d,rv);ro=new ResizeObserver(draw);ro.observe(s);q._rv=()=>{rv=true;draw()}}
+  else app.querySelector('.big').textContent=q.q;
+  app.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>answer(+b.dataset.k)));
+  app.querySelector('.opt').focus({preventScroll:true});
+}
+async function answer(k){
+  const q=Q[i],btns=app.querySelectorAll('.opt');btns.forEach(b=>b.disabled=true);
+  let r;try{r=await api('/api/reveal',{quiz:Z.id,i})}catch(e){btns.forEach(b=>b.disabled=false);document.getElementById('why').innerHTML=`<p class="err"></p>`;document.querySelector('#why .err').textContent=e.message+' Tap your answer again.';document.getElementById('why').classList.add('on');return}
+  const ok=k===r.a;res.push(ok);choices.push(k);
+  btns.forEach((b,j)=>b.classList.add(j===r.a?'right':j===k?'wrong':'dim'));
+  const w=document.getElementById('why');w.innerHTML=`<b>${ok?'Correct.':'Not quite.'}</b> <span></span>`;w.querySelector('span').textContent=r.why;w.classList.add('on');
+  if(q.t==='chart'){q._rv();const rd=document.getElementById('rd');rd.textContent=q.o[r.a][0];rd.classList.add('on');
+    const d=q.d,mn=Math.min(...d),mx=Math.max(...d);
+    document.getElementById('st').innerHTML=`<div>Dec 2021<b>${fmt(d[0])}</b></div><div>Low<b>${fmt(mn)}</b></div><div>High<b>${fmt(mx)}</b></div><div>5-yr change<b>${pct(d[0],d[d.length-1])}</b></div>`}
+  drawProg();
+  document.getElementById('nx').innerHTML=`<button class="btn" id="go">${i<Q.length-1?'Next question':'See my score'}</button>`;
+  const go=document.getElementById('go');go.addEventListener('click',()=>{i++;show();window.scrollTo({top:0})});go.focus({preventScroll:true});
+}
+function boardHtml(top,me){
+  if(!top.length)return '<p class="muted">No scores yet. You could be first.</p>';
+  return `<table class="board"><thead><tr><th class="n">#</th><th>Player</th><th class="n">Score</th><th class="n">Time</th></tr></thead><tbody>`+
+    top.map((r,k)=>`<tr class="${me&&r.name===me?'me':''}"><td class="n">${k+1}</td><td>${esc(r.name)}</td><td class="n">${r.score}/${Q.length}</td><td class="n">${fmtT(r.ms)}</td></tr>`).join('')+'</tbody></table>';
+}
+async function loadBoard(me){
+  const el=document.getElementById('lbt');if(!el)return;
+  try{const b=await api('/api/leaderboard?quiz='+encodeURIComponent(Z.id)+'&limit=10');el.innerHTML=boardHtml(b.top,me);document.getElementById('lbn').textContent=b.players+(b.players===1?' player':' players')+' so far this week.'}
+  catch(e){el.innerHTML='<p class="muted">The leaderboard is unavailable right now.</p>'}
+}
+function end(){
+  const n=res.filter(Boolean).length,sq=res.map(r=>r?'🟩':'🟥').join('');
+  const title=n===Q.length?'Perfect week. You could run a fund.':n>=6?'Sharp. The market respects you.':n>=4?'Solid. Room to compound.':'Rough tape. Next week is a new week.';
+  let share=`${Z.title}\n${n}/${Q.length} ${sq}\nCan you beat me? @econfunfacts`;
+  const done=ls.get('eff-done-'+Z.id);
+  app.innerHTML=`<div class="end"><p class="kind">Your score</p><div class="score">${n}/${Q.length}</div><h1>${title}</h1><div class="grid" aria-hidden="true">${sq}</div>
+   <div class="lb"><h2>This week's leaderboard</h2><p class="muted" id="lbn"></p>
+   <div id="join">${done?`<p class="muted">You're already on this week's board as <b>${esc(done)}</b>. Replays don't count.</p>`:`<form class="form" id="f" novalidate><label for="nick" class="muted" style="flex-basis:100%">Add your score. Ties go to the faster time.</label><input id="nick" maxlength="16" autocomplete="nickname" placeholder="Nickname, 2 to 16 characters" required><button class="btn" type="submit" id="sb">Post my score</button></form><p class="err" id="fe" role="alert"></p>`}</div>
+   <div id="lbt"></div></div>
+   <pre id="sh"></pre><div class="row"><button class="btn alt" id="cp">Copy my score</button><span class="toast" id="ts" role="status"></span></div>
+   <div class="cta"><h2>Get the Week Ahead</h2><p>Every Sunday: the econ calendar, the earnings that matter, upcoming IPOs, and what a hedge fund PM is watching. The weekly leaderboard's top 5 get a shout-out. Free, five minutes a week.</p>
+   <a class="btn" style="display:inline-block;text-decoration:none" href="${NEWSLETTER}" target="_blank" rel="noopener">Subscribe free</a></div>
+   <button class="btn ghost" id="again">Play again (won't count)</button></div>`;
+  const sh=document.getElementById('sh');sh.textContent=share;
+  loadBoard(done);
+  const f=document.getElementById('f');
+  if(f)f.addEventListener('submit',async e=>{e.preventDefault();const fe=document.getElementById('fe'),sb=document.getElementById('sb'),name=document.getElementById('nick').value.trim();
+    if(name.length<2){fe.textContent='Nicknames are 2 to 16 characters.';return}
+    sb.disabled=true;fe.textContent='';
+    try{const r=await api('/api/submit',{token:TOKEN,name,choices,device});ls.set('eff-done-'+Z.id,name);
+      document.getElementById('join').innerHTML=`<p><b>You're #${r.rank} of ${r.total}</b> with ${r.score}/${Q.length} in ${fmtT(r.ms)}.</p>`;
+      share=`${Z.title}\n${n}/${Q.length} ${sq} · #${r.rank} of ${r.total}\nCan you beat me? @econfunfacts`;sh.textContent=share;
+      document.getElementById('lbt').innerHTML=boardHtml(r.top,name);document.getElementById('lbn').textContent=r.total+(r.total===1?' player':' players')+' so far this week.'}
+    catch(err){fe.textContent=err.message;sb.disabled=false}});
+  document.getElementById('cp').addEventListener('click',async()=>{const ts=document.getElementById('ts');try{await navigator.clipboard.writeText(share);ts.textContent='Copied. Paste it anywhere.'}catch(e){const r=document.createRange();r.selectNodeContents(sh);const s=getSelection();s.removeAllRanges();s.addRange(r);ts.textContent='Selected. Copy it with your keyboard or long-press.'}});
+  document.getElementById('again').addEventListener('click',start);
+}
+async function start(){
+  try{const r=await api('/api/quiz');Z=r.quiz;TOKEN=r.token;Q=Z.questions;i=0;res=[];choices=[];
+    document.getElementById('qn').textContent='Weekly Quiz #'+Z.number;document.getElementById('dn').textContent=Z.dataNote;show();window.scrollTo({top:0})}
+  catch(e){app.innerHTML='<p class="kind">Couldn\'t load the quiz.</p><button class="btn" id="rt">Try again</button>';document.getElementById('rt').addEventListener('click',start)}
+}
+start();
+}
+</script>
+</body>
+</html>
