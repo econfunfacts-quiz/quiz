@@ -57,3 +57,6 @@ pre{background:var(--plane2);padding:14px;white-space:pre-wrap;font:15px/1.5 "Ha
 .muted{color:var(--mute);font-size:14px}
 .btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.form .fine{flex-basis:100%;margin:2px 0 0;font-size:13px}
+.linkbtn{background:none;border:0;padding:8px 0;font:inherit;font-size:14px;color:var(--ink);text-decoration:underline;cursor:pointer;opacity:.75}
+.linkbtn:hover{opacity:1}

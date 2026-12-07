@@ -44,6 +44,7 @@ This is a static quiz site with four small serverless functions. It runs on Netl
 3. Optional: under **Site configuration → Environment variables**, add:
    - `ADMIN_TOKEN`, a long random string, to enable removing entries:
      `curl -X DELETE "https://<site>/api/leaderboard?quiz=quiz-001&name=SomeName" -H "Authorization: Bearer <ADMIN_TOKEN>"`
+   - `BEEHIIV_API_KEY` and `BEEHIIV_PUBLICATION_ID` turn on the email step. With both set, players enter an email to post their score, it's sent to Beehiiv with the welcome email, and it's never stored here or shown on the board. Players can skip and still see the board. Without them, the quiz asks for a nickname only.
    - `QUIZ_SECRET` is optional. If it's not set, the site creates its own secret on first use.
 
 ## Local preview and tests

@@ -54,6 +54,25 @@ const n = await (await get(lb, '?format=newsletter')).json(); ok(n.top.length ==
 ok((await get(lb, '?name=Bob', 'DELETE')).status === 403, 'delete needs token');
 const d = await (await get(lb, '?name=bob', 'DELETE', { authorization: 'Bearer test-admin' })).json(); ok(d.removed === 1, 'admin delete');
 
+// email signup: off until Beehiiv env vars are set, then required, sent to Beehiiv, never stored or shown
+ok((await (await quiz()).json()).emailSignup === false, 'email signup off without Beehiiv env');
+process.env.BEEHIIV_API_KEY = 'test-key'; process.env.BEEHIIV_PUBLICATION_ID = 'pub_test';
+ok((await (await quiz()).json()).emailSignup === true, 'email signup on with Beehiiv env');
+const realFetch = globalThis.fetch; const calls = []; let beehiivOk = true;
+globalThis.fetch = async (url, o) => { calls.push({ url, o }); return new Response('{}', { status: beehiivOk ? 201 : 500 }); };
+const playE = async (name, email, device, ip) => { const t = (await (await quiz()).json()).token; const r = await post(submit, { token: t, name, choices: key, device, email }, ip); return { status: r.status, body: await r.json() }; };
+r = await playE('NoMail', undefined, 'device-mail01', '10.0.0.1'); ok(r.status === 400 && /email/i.test(r.body.error), 'email required when signup on');
+r = await playE('BadMail', 'not-an-email', 'device-mail01', '10.0.0.1'); ok(r.status === 400, 'bad email rejected');
+r = await playE('Mailer', ' Reader@Example.com ', 'device-mail01', '10.0.0.1'); ok(r.status === 200 && r.body.subscribed === true, 'valid email posts and subscribes');
+const call = calls.at(-1), sent = JSON.parse(call.o.body);
+ok(call.url === 'https://api.beehiiv.com/v2/publications/pub_test/subscriptions' && call.o.headers.authorization === 'Bearer test-key', 'calls Beehiiv with server key');
+ok(sent.email === 'reader@example.com' && sent.send_welcome_email === true && sent.utm_source === 'quiz', 'sends email with welcome email');
+beehiivOk = false;
+r = await playE('Mailer2', 'second@example.com', 'device-mail02', '10.0.0.2'); ok(r.status === 200 && r.body.subscribed === false, 'Beehiiv failure still posts the score');
+const raw = JSON.stringify(await (await get(lb, '?limit=100')).json());
+ok(!raw.includes('@'), 'emails never appear on the board');
+globalThis.fetch = realFetch; delete process.env.BEEHIIV_API_KEY; delete process.env.BEEHIIV_PUBLICATION_ID;
+
 // weekly reset: an old token is refused once the quiz changes
 const quizzes = await import('../lib/quizzes.mjs');
 ok(quizzes.CURRENT === 'quiz-002', 'current quiz id');

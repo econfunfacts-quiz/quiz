@@ -27,7 +27,7 @@ const START=[2021,11];
 const fmt=v=>'$'+(v>=100?Math.round(v).toLocaleString('en-US'):v.toFixed(2));
 const pct=(a,b)=>{const p=(b/a-1)*100;return (p>0?'+':'')+p.toFixed(0)+'%'};
 const fmtT=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-let Z,TOKEN,Q,i=0,res=[],choices=[],ro=null;
+let Z,TOKEN,EMAIL=false,Q,i=0,res=[],choices=[],ro=null;
 
 function drawProg(){prog.innerHTML=Q.map((_,k)=>`<i class="${k<res.length?(res[k]?'ok':'no'):k===i?'cur':''}"></i>`).join('')}
 function chart(s,d,reveal){
@@ -81,7 +81,7 @@ function end(){
   const done=ls.get('eff-done-'+Z.id);
   app.innerHTML=`<div class="end"><p class="kind">Your score</p><div class="score">${n}/${Q.length}</div><h1>${title}</h1><div class="grid" aria-hidden="true">${sq}</div>
    <div class="lb"><h2>This week's leaderboard</h2><p class="muted" id="lbn"></p>
-   <div id="join">${done?`<p class="muted">You're already on this week's board as <b>${esc(done)}</b>. Replays don't count.</p>`:`<form class="form" id="f" novalidate><label for="nick" class="muted" style="flex-basis:100%">Add your score. Ties go to the faster time.</label><input id="nick" maxlength="16" autocomplete="nickname" placeholder="Nickname, 2 to 16 characters" required><button class="btn" type="submit" id="sb">Post my score</button></form><p class="err" id="fe" role="alert"></p>`}</div>
+   <div id="join">${done?`<p class="muted">You're already on this week's board as <b>${esc(done)}</b>. Replays don't count.</p>`:(EMAIL?`<form class="form" id="f" novalidate><label for="em" class="muted" style="flex-basis:100%">Enter your email to post your score and see where you rank. Ties go to the faster time.</label><input id="nick" maxlength="16" autocomplete="nickname" placeholder="Nickname for the board, 2 to 16 characters" aria-label="Nickname" required><input id="em" type="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com" required><button class="btn" type="submit" id="sb">Post my score</button><p class="muted fine">You'll also get The Week Ahead free every Sunday. Unsubscribe anytime. Only your nickname is shown on the board.</p></form><p class="err" id="fe" role="alert"></p><button class="linkbtn" type="button" id="skip">Skip, just show me the board</button>`:`<form class="form" id="f" novalidate><label for="nick" class="muted" style="flex-basis:100%">Add your score. Ties go to the faster time.</label><input id="nick" maxlength="16" autocomplete="nickname" placeholder="Nickname, 2 to 16 characters" required><button class="btn" type="submit" id="sb">Post my score</button></form><p class="err" id="fe" role="alert"></p>`)}</div>
    <div id="lbt"></div></div>
    <pre id="sh"></pre><div class="row"><button class="btn alt" id="cp">Copy my score</button><span class="toast" id="ts" role="status"></span></div>
    <div class="cta"><h2>Get the Week Ahead</h2><p>Every Sunday: the econ calendar, the earnings that matter, upcoming IPOs, and what a hedge fund PM is watching. The weekly leaderboard's top 5 get a shout-out. Free, five minutes a week.</p>
@@ -92,17 +92,21 @@ function end(){
   const f=document.getElementById('f');
   if(f)f.addEventListener('submit',async e=>{e.preventDefault();const fe=document.getElementById('fe'),sb=document.getElementById('sb'),name=document.getElementById('nick').value.trim();
     if(name.length<2){fe.textContent='Nicknames are 2 to 16 characters.';return}
+    const email=EMAIL?document.getElementById('em').value.trim():undefined;
+    if(EMAIL&&!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)){fe.textContent='Add a valid email to post your score.';return}
     sb.disabled=true;fe.textContent='';
-    try{const r=await api('/api/submit',{token:TOKEN,name,choices,device});ls.set('eff-done-'+Z.id,name);
-      document.getElementById('join').innerHTML=`<p><b>You're #${r.rank} of ${r.total}</b> with ${r.score}/${Q.length} in ${fmtT(r.ms)}.</p>`;
+    try{const r=await api('/api/submit',{token:TOKEN,name,choices,device,email});ls.set('eff-done-'+Z.id,name);
+      document.getElementById('join').innerHTML=`<p><b>You're #${r.rank} of ${r.total}</b> with ${r.score}/${Q.length} in ${fmtT(r.ms)}.</p>`+(r.subscribed?'<p class="muted">You\'re on the list for The Week Ahead. Check your inbox for a welcome email.</p>':'');
       share=`${Z.title}\n${n}/${Q.length} ${sq} · #${r.rank} of ${r.total}\nCan you beat me? @econfunfacts`;sh.textContent=share;
       document.getElementById('lbt').innerHTML=boardHtml(r.top,name);document.getElementById('lbn').textContent=r.total+(r.total===1?' player':' players')+' so far this week.'}
     catch(err){fe.textContent=err.message;sb.disabled=false}});
+  const sk=document.getElementById('skip');
+  if(sk)sk.addEventListener('click',()=>{document.getElementById('join').innerHTML='<p class="muted">No problem. Here\'s this week\'s board.</p>'});
   document.getElementById('cp').addEventListener('click',async()=>{const ts=document.getElementById('ts');try{await navigator.clipboard.writeText(share);ts.textContent='Copied. Paste it anywhere.'}catch(e){const r=document.createRange();r.selectNodeContents(sh);const s=getSelection();s.removeAllRanges();s.addRange(r);ts.textContent='Selected. Copy it with your keyboard or long-press.'}});
   document.getElementById('again').addEventListener('click',start);
 }
 async function start(){
-  try{const r=await api('/api/quiz');Z=r.quiz;TOKEN=r.token;Q=Z.questions;i=0;res=[];choices=[];
+  try{const r=await api('/api/quiz');Z=r.quiz;TOKEN=r.token;EMAIL=!!r.emailSignup;Q=Z.questions;i=0;res=[];choices=[];
     document.getElementById('qn').textContent='Weekly Quiz #'+Z.number;document.getElementById('dn').textContent=Z.dataNote;show();window.scrollTo({top:0})}
   catch(e){app.innerHTML='<p class="kind">Couldn\'t load the quiz.</p><button class="btn" id="rt">Try again</button>';document.getElementById('rt').addEventListener('click',start)}
 }
