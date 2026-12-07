@@ -56,5 +56,5 @@ const d = await (await get(lb, '?name=bob', 'DELETE', { authorization: 'Bearer t
 
 // weekly reset: an old token is refused once the quiz changes
 const quizzes = await import('../lib/quizzes.mjs');
-ok(quizzes.CURRENT === 'quiz-001', 'current quiz id');
+ok(quizzes.CURRENT === 'quiz-002', 'current quiz id');
 console.log(`all ${pass} checks passed`);
