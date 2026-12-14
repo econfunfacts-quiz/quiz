@@ -75,5 +75,5 @@ globalThis.fetch = realFetch; delete process.env.BEEHIIV_API_KEY; delete process
 
 // weekly reset: an old token is refused once the quiz changes
 const quizzes = await import('../lib/quizzes.mjs');
-ok(quizzes.CURRENT === 'quiz-002', 'current quiz id');
+ok(quizzes.CURRENT === 'quiz-003', 'current quiz id');
 console.log(`all ${pass} checks passed`);

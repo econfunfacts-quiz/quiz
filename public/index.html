@@ -44,7 +44,7 @@ function show(){
   if(i>=Q.length)return end();
   const q=Q[i];
   app.innerHTML=`<p class="kind">Question ${i+1} of ${Q.length} · ${q.t==='chart'?'Guess the chart':'Econ fact'}</p>`+
-   (q.t==='chart'?`<h1></h1><div class="fig"><svg id="s" role="img" aria-label="Five-year monthly price chart, ticker hidden"></svg><span class="redact" id="rd">Ticker hidden</span></div><div class="stat" id="st"><div>Hint<b style="white-space:normal;font-size:15px" id="hint"></b></div></div>`:`<div class="big"></div>`)+
+   (q.t==='chart'?`<h1></h1><div class="fig"><svg id="s" role="img" aria-label="Price chart, ticker hidden"></svg><span class="redact" id="rd">Ticker hidden</span></div><div class="stat" id="st"><div>Hint<b style="white-space:normal;font-size:15px" id="hint"></b></div></div>`:`<div class="big"></div>`)+
    `<div class="opts">${q.o.map((o,k)=>`<button class="opt" data-k="${k}">${esc(o[0])}${o[1]?`<small>${esc(o[1])}</small>`:''}</button>`).join('')}</div><div class="why" id="why"></div><div id="nx"></div>`;
   if(q.t==='chart'){app.querySelector('h1').textContent=q.q;document.getElementById('hint').textContent=q.hint;const s=document.getElementById('s');let rv=false;const draw=()=>chart(s,q.d,rv);ro=new ResizeObserver(draw);ro.observe(s);q._rv=()=>{rv=true;draw()}}
   else app.querySelector('.big').textContent=q.q;
@@ -59,7 +59,7 @@ async function answer(k){
   const w=document.getElementById('why');w.innerHTML=`<b>${ok?'Correct.':'Not quite.'}</b> <span></span>`;w.querySelector('span').textContent=r.why;w.classList.add('on');
   if(q.t==='chart'){q._rv();const rd=document.getElementById('rd');rd.textContent=q.o[r.a][0];rd.classList.add('on');
     const d=q.d,mn=Math.min(...d),mx=Math.max(...d);
-    document.getElementById('st').innerHTML=`<div>Dec 2021<b>${fmt(d[0])}</b></div><div>Low<b>${fmt(mn)}</b></div><div>High<b>${fmt(mx)}</b></div><div>5-yr change<b>${pct(d[0],d[d.length-1])}</b></div>`}
+    document.getElementById('st').innerHTML=`<div>${esc(q.f||'Dec 2021')}<b>${fmt(d[0])}</b></div><div>Low<b>${fmt(mn)}</b></div><div>High<b>${fmt(mx)}</b></div><div>${esc(q.p||'5-yr change')}<b>${pct(d[0],d[d.length-1])}</b></div>`}
   drawProg();
   document.getElementById('nx').innerHTML=`<button class="btn" id="go">${i<Q.length-1?'Next question':'See my score'}</button>`;
   const go=document.getElementById('go');go.addEventListener('click',()=>{i++;show();window.scrollTo({top:0})});go.focus({preventScroll:true});
